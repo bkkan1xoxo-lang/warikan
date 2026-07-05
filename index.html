@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>割り勘</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', sans-serif; background: #f5f5f5; color: #222; }
+  .page { display: none; max-width: 560px; margin: 0 auto; padding: 24px 16px; }
+  .page.active { display: block; }
+
+  /* ── 共通 ── */
+  h1 { font-size: 22px; font-weight: 700; }
+  section { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  section h2 { font-size: 12px; font-weight: 600; color: #999; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  input, select { flex: 1; padding: 9px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 15px; outline: none; background: #fafafa; }
+  input:focus, select:focus { border-color: #555; background: #fff; }
+  button { padding: 9px 16px; border: none; border-radius: 8px; font-size: 15px; cursor: pointer; }
+  .btn-primary { background: #222; color: #fff; }
+  .btn-primary:hover { background: #444; }
+  .btn-ghost { background: #eee; color: #555; }
+  .btn-ghost:hover { background: #e0e0e0; }
+  .btn-icon { background: none; color: #bbb; padding: 6px 8px; font-size: 16px; }
+  .btn-icon:hover { color: #e53; }
+  .empty { color: #ccc; font-size: 14px; text-align: center; padding: 16px 0; }
+  .full { width: 100%; }
+
+  /* ── イベント一覧 ── */
+  .list-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .event-card { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; border: 1px solid transparent; transition: border .15s; }
+  .event-card:hover { border-color: #ddd; }
+  .event-card .ev-name { font-size: 16px; font-weight: 600; }
+  .event-card .ev-meta { font-size: 13px; color: #aaa; margin-top: 2px; }
+  .event-card .ev-arrow { color: #ccc; font-size: 18px; }
+  .new-event-form { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; display: none; }
+  .new-event-form.open { display: block; }
+
+  /* ── 詳細ページ ── */
+  .detail-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .back-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: #555; padding: 0 4px; }
+  .back-btn:hover { color: #000; }
+  .detail-header h1 { flex: 1; font-size: 20px; }
+  .tag-list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag { display: flex; align-items: center; gap: 4px; background: #f0f0f0; border-radius: 20px; padding: 4px 10px 4px 12px; font-size: 14px; }
+  .payment-item { border: 1px solid #f0f0f0; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .payment-item .pi-top { display: flex; justify-content: space-between; align-items: center; }
+  .payment-item .pi-meta { font-size: 13px; color: #aaa; margin-top: 3px; }
+  .members-check { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .members-check label { display: flex; align-items: center; gap: 4px; font-size: 14px; cursor: pointer; }
+  .result-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f5f5f5; }
+  .result-row:last-child { border-bottom: none; }
+  .result-row .names { font-size: 15px; }
+  .result-row .arrow { color: #bbb; margin: 0 6px; }
+  .result-row .amt { font-weight: 700; font-size: 17px; }
+  .settled { color: #4caf50; text-align: center; padding: 12px; font-size: 14px; }
+  .danger-zone { margin-top: 8px; text-align: center; }
+  .btn-danger { background: none; color: #e53; border: 1px solid #e53; border-radius: 8px; padding: 8px 18px; font-size: 14px; cursor: pointer; }
+  .btn-danger:hover { background: #fff0f0; }
+</style>
+</head>
+<body>
+
+<!-- ══ PAGE: イベント一覧 ══ -->
+<div id="page-list" class="page active">
+  <div class="list-header">
+    <h1>割り勘</h1>
+    <button class="btn-primary" onclick="toggleNewForm()">＋ 新規</button>
+  </div>
+
+  <div id="new-event-form" class="new-event-form">
+    <div class="row">
+      <input id="newEventName" type="text" placeholder="イベント名（例：沖縄旅行）" maxlength="40">
+      <button class="btn-primary" onclick="createEvent()">作成</button>
+    </div>
+  </div>
+
+  <div id="event-list"></div>
+</div>
+
+<!-- ══ PAGE: イベント詳細 ══ -->
+<div id="page-detail" class="page">
+  <div class="detail-header">
+    <button class="back-btn" onclick="goBack()">‹</button>
+    <h1 id="detailTitle"></h1>
+  </div>
+
+  <section>
+    <h2>メンバー</h2>
+    <div class="row">
+      <input id="memberInput" type="text" placeholder="名前を入力" maxlength="20">
+      <button class="btn-primary" onclick="addMember()">追加</button>
+    </div>
+    <div class="tag-list" id="memberList"></div>
+  </section>
+
+  <section>
+    <h2>支払いを追加</h2>
+    <div class="row">
+      <input id="payTitle" type="text" placeholder="タイトル（例：夕食）" style="flex:2">
+    </div>
+    <div class="row">
+      <input id="payAmount" type="number" placeholder="金額（円）" min="0">
+      <select id="payPayer"><option value="">支払者</option></select>
+    </div>
+    <div style="font-size:12px;color:#aaa;margin-bottom:6px;">対象メンバー（デフォルト：全員）</div>
+    <div class="members-check" id="payMembers"></div>
+    <div class="row" style="margin-top:10px;margin-bottom:0">
+      <button class="btn-primary full" onclick="addPayment()">追加</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>支払い一覧</h2>
+    <div id="paymentList"><div class="empty">まだ支払いがありません</div></div>
+  </section>
+
+  <section>
+    <h2>精算結果</h2>
+    <button class="btn-primary full" onclick="calculate()">精算を計算する</button>
+    <div id="result" style="margin-top:12px"></div>
+  </section>
+
+  <div class="danger-zone">
+    <button class="btn-danger" onclick="deleteEvent()">このイベントを削除</button>
+  </div>
+  <div style="height:32px"></div>
+</div>
+
+<script>
+// ── ストレージ ──
+const STORAGE_KEY = 'warikan_v1';
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; }
+}
+function save(events) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+}
+
+// ── 状態 ──
+let currentId = null;
+
+function currentEvent() {
+  return load().find(e => e.id === currentId);
+}
+function updateEvent(fn) {
+  const events = load();
+  const idx = events.findIndex(e => e.id === currentId);
+  if (idx === -1) return;
+  fn(events[idx]);
+  save(events);
+}
+
+// ── ページ切り替え ──
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goBack() {
+  currentId = null;
+  showPage('page-list');
+  renderEventList();
+}
+
+function openEvent(id) {
+  currentId = id;
+  const ev = currentEvent();
+  document.getElementById('detailTitle').textContent = ev.name;
+  showPage('page-detail');
+  renderMembers();
+  renderPayments();
+  document.getElementById('result').innerHTML = '';
+}
+
+// ── イベント一覧 ──
+function toggleNewForm() {
+  const f = document.getElementById('new-event-form');
+  f.classList.toggle('open');
+  if (f.classList.contains('open')) document.getElementById('newEventName').focus();
+}
+
+function createEvent() {
+  const name = document.getElementById('newEventName').value.trim();
+  if (!name) return;
+  const events = load();
+  const ev = { id: Date.now().toString(), name, members: [], payments: [], createdAt: Date.now() };
+  events.unshift(ev);
+  save(events);
+  document.getElementById('newEventName').value = '';
+  document.getElementById('new-event-form').classList.remove('open');
+  renderEventList();
+  openEvent(ev.id);
+}
+
+function deleteEvent() {
+  if (!confirm(`「${currentEvent().name}」を削除しますか？`)) return;
+  const events = load().filter(e => e.id !== currentId);
+  save(events);
+  goBack();
+}
+
+function renderEventList() {
+  const events = load();
+  const div = document.getElementById('event-list');
+  if (events.length === 0) {
+    div.innerHTML = '<div class="empty">イベントがありません<br>「＋ 新規」から作成してください</div>';
+    return;
+  }
+  div.innerHTML = events.map(ev => {
+    const d = new Date(ev.createdAt).toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' });
+    const pc = ev.payments.length;
+    const mc = ev.members.length;
+    return `<div class="event-card" onclick="openEvent('${ev.id}')">
+      <div>
+        <div class="ev-name">${ev.name}</div>
+        <div class="ev-meta">${d}　メンバー ${mc}人　支払い ${pc}件</div>
+      </div>
+      <span class="ev-arrow">›</span>
+    </div>`;
+  }).join('');
+}
+
+// ── メンバー ──
+function addMember() {
+  const input = document.getElementById('memberInput');
+  const name = input.value.trim();
+  if (!name) return;
+  const ev = currentEvent();
+  if (ev.members.includes(name)) { input.focus(); return; }
+  updateEvent(e => e.members.push(name));
+  input.value = '';
+  renderMembers();
+  input.focus();
+}
+
+function removeMember(name) {
+  updateEvent(e => { e.members = e.members.filter(m => m !== name); });
+  renderMembers();
+}
+
+function renderMembers() {
+  const ev = currentEvent();
+  const list = document.getElementById('memberList');
+  list.innerHTML = ev.members.length === 0
+    ? '<span style="color:#ccc;font-size:14px">メンバーを追加してください</span>'
+    : ev.members.map(m => `<div class="tag">${m}<button class="btn-icon" onclick="removeMember('${esc(m)}')">×</button></div>`).join('');
+
+  const sel = document.getElementById('payPayer');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">支払者</option>' + ev.members.map(m =>
+    `<option value="${esc(m)}" ${m===cur?'selected':''}>${m}</option>`).join('');
+
+  const div = document.getElementById('payMembers');
+  div.innerHTML = ev.members.map(m =>
+    `<label><input type="checkbox" value="${esc(m)}" checked> ${m}</label>`).join('');
+}
+
+// ── 支払い ──
+function addPayment() {
+  const title = document.getElementById('payTitle').value.trim();
+  const amount = parseInt(document.getElementById('payAmount').value);
+  const payer = document.getElementById('payPayer').value;
+  const checked = [...document.querySelectorAll('#payMembers input:checked')].map(c => c.value);
+  if (!title) { alert('タイトルを入力してください'); return; }
+  if (!amount || amount <= 0) { alert('金額を入力してください'); return; }
+  if (!payer) { alert('支払者を選択してください'); return; }
+  if (checked.length === 0) { alert('対象メンバーを選択してください'); return; }
+  updateEvent(e => e.payments.push({ title, amount, payer, members: checked }));
+  document.getElementById('payTitle').value = '';
+  document.getElementById('payAmount').value = '';
+  renderPayments();
+}
+
+function removePayment(i) {
+  updateEvent(e => e.payments.splice(i, 1));
+  renderPayments();
+}
+
+function renderPayments() {
+  const ev = currentEvent();
+  const div = document.getElementById('paymentList');
+  if (ev.payments.length === 0) {
+    div.innerHTML = '<div class="empty">まだ支払いがありません</div>';
+    return;
+  }
+  div.innerHTML = ev.payments.map((p, i) => `
+    <div class="payment-item">
+      <div class="pi-top">
+        <strong>${p.title}　${p.amount.toLocaleString()}円</strong>
+        <button class="btn-icon" onclick="removePayment(${i})">×</button>
+      </div>
+      <div class="pi-meta">${p.payer} が支払 ／ 対象: ${p.members.join('・')}</div>
+    </div>`).join('');
+}
+
+// ── 精算計算 ──
+function calculate() {
+  const ev = currentEvent();
+  const res = document.getElementById('result');
+  if (ev.payments.length === 0) { res.innerHTML = '<div class="empty">支払いを追加してください</div>'; return; }
+
+  const bal = {};
+  for (const p of ev.payments) {
+    const share = p.amount / p.members.length;
+    p.members.forEach(m => { bal[m] = (bal[m] || 0) - share; });
+    bal[p.payer] = (bal[p.payer] || 0) + p.amount;
+  }
+
+  const cred = [], debt = [];
+  for (const [name, amt] of Object.entries(bal)) {
+    if (amt > 0.5) cred.push({ name, amt });
+    else if (amt < -0.5) debt.push({ name, amt: -amt });
+  }
+  cred.sort((a, b) => b.amt - a.amt);
+  debt.sort((a, b) => b.amt - a.amt);
+
+  const txns = [];
+  let ci = 0, di = 0;
+  while (ci < cred.length && di < debt.length) {
+    const c = cred[ci], d = debt[di];
+    const amt = Math.min(c.amt, d.amt);
+    txns.push({ from: d.name, to: c.name, amt: Math.round(amt) });
+    c.amt -= amt; d.amt -= amt;
+    if (c.amt < 0.5) ci++;
+    if (d.amt < 0.5) di++;
+  }
+
+  if (txns.length === 0) {
+    res.innerHTML = '<div class="settled">✓ 全員の支払いは均等です</div>';
+    return;
+  }
+  res.innerHTML = txns.map(t => `
+    <div class="result-row">
+      <span class="names">${t.from}<span class="arrow">→</span>${t.to}</span>
+      <span class="amt">${t.amt.toLocaleString()}円</span>
+    </div>`).join('');
+}
+
+function esc(s) { return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+// ── キー操作 ──
+document.getElementById('newEventName').addEventListener('keydown', e => { if (e.key === 'Enter') createEvent(); });
+document.getElementById('memberInput').addEventListener('keydown', e => { if (e.key === 'Enter') addMember(); });
+
+// ── 初期化 ──
+renderEventList();
+</script>
+</body>
+</html>
